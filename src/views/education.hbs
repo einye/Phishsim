@@ -1,0 +1,17 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <title>PhishLab — Education</title>
+  </head>
+  <body>
+    <h1>PhishLab — Education</h1>
+    <p>{{message}}</p>
+
+    {{#if submitted}}
+      <h2>Submitted values (DEMO ONLY — NOT PERSISTED)</h2>
+      <pre>{{fields}}</pre>
+      <p><strong>Note:</strong> For demo mode we show plaintext here so students can see what was submitted. The system does <em>not</em> store plaintext to disk or database.</p>
+    {{/if}}
+  </body>
+</html>

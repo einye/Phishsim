@@ -4,6 +4,16 @@ const router = express.Router();
 const campaignRepo = require('../repos/campaignRepo');
 const statsRepo = require('../repos/statsRepo');
 
+//create campaign
+// POST /api/campaigns
+router.post('/', (req, res) => {
+  const { name, from_name, from_email, template_name } = req.body || {};
+  if (!name) return res.status(400).json({ error: 'name required' });
+  const campaign = campaignRepo.createCampaign({ name, from_name, from_email, template_name });
+  res.status(201).json(campaign);
+});
+
+
 // GET /api/campaigns
 router.get('/', (req, res) => {
   const campaigns = campaignRepo.getAllCampaigns();

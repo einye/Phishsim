@@ -1,25 +1,16 @@
-/*const express = require('express');
-const app = express();
-
-// 1. Middleware to parse JSON bodies (required for the POST APIs)
-app.use(express.json());
-
-// 2. Middleware to parse URL-encoded data (required for tracking links/forms)
-app.use(express.urlencoded({ extended: true }));
-
-// 3. Health Check / Placeholder (Satisfies "Phase A" acceptance criteria)
-// replace this or add /api routes below it.
-app.get('/', (req, res) => {
-  res.status(200).send('PhishLab Infrastructure is running.');
-});
-
-module.exports = app;*/
-
 const express = require('express');
 const path = require('path');
 const exphbs = require('handlebars'); // We'll use simple template rendering via res.render compiled by Handlebars manually
+// Handlebars helpers
+exphbs.registerHelper('eq', (a, b) => a === b);
+
 const fs = require('fs');
 const campaignRoutes = require('./routes/campaigns');
+const lifecycleRoutes = require('./routes/campaignLifecycle');
+const exportRoutes = require('./routes/export');
+const adminRoutes = require('./routes/admin');
+const targetRoutes = require('./routes/targets');
+
 
 const app = express();
 
@@ -27,6 +18,10 @@ const app = express();
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 app.use('/api/campaigns', campaignRoutes);
+app.use('/api/campaigns', lifecycleRoutes);
+app.use('/api/campaigns', exportRoutes);
+app.use('/admin', adminRoutes);
+app.use('/api', targetRoutes);
 
 // Simple health check
 app.get('/', (req, res) => {

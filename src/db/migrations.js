@@ -31,13 +31,6 @@ function runMigrations() {
     FOREIGN KEY (campaign_id) REFERENCES campaigns(id) ON DELETE CASCADE,
     FOREIGN KEY (target_id) REFERENCES targets(id) ON DELETE CASCADE
   );
-  CREATE TABLE IF NOT EXISTS rate_limits (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  key TEXT NOT NULL,
-  scope TEXT NOT NULL,
-  count INTEGER NOT NULL DEFAULT 1,
-  window_start DATETIME NOT NULL
-  );
   CREATE TABLE IF NOT EXISTS events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     campaign_id INTEGER,

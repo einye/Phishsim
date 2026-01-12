@@ -1,0 +1,10 @@
+<h1>PhishLab Admin (Read-only)</h1>
+<ul>
+  {{#each campaigns}}
+    <li>
+      <a href="/admin/campaigns/{{id}}">
+        {{name}} — {{status}}
+      </a>
+    </li>
+  {{/each}}
+</ul>

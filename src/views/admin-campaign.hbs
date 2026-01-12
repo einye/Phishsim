@@ -1,0 +1,28 @@
+<h2>{{campaign.name}}</h2>
+<p>Status: <strong>{{campaign.status}}</strong></p>
+
+{{#if (eq campaign.status "draft")}}
+  <form method="post" action="/admin/campaigns/{{campaign.id}}/activate">
+    <button type="submit">Activate Campaign</button>
+  </form>
+{{/if}}
+
+{{#if (eq campaign.status "active")}}
+  <form method="post" action="/admin/campaigns/{{campaign.id}}/complete">
+    <button type="submit">Complete Campaign</button>
+  </form>
+{{/if}}
+
+<hr />
+
+<ul>
+  <li>Targets: {{targets}}</li>
+  <li>Opens: {{metrics.opens}}</li>
+  <li>Clicks: {{metrics.clicks}}</li>
+  <li>Form Views: {{metrics.form_views}}</li>
+  <li>Submissions: {{metrics.submissions}}</li>
+</ul>
+
+<a href="/api/campaigns/{{campaign.id}}/export.csv">
+  Download CSV (metrics only)
+</a>

@@ -1,220 +1,285 @@
-Some files
-Src/server.js – bootstraps migrations then starts
-src/app.js (updated — view engine, routes)
-src/repos/tokenRepo.js (create demo campaign/target/token)
-src/services/hash.js (hashing helper — stores salt + hash only)
-src/services/mailer.js (nodemailer -> MailHog)
-src/routes/demo.js (API to generate demo token)
-src/routes/track.js (open, click, submit)
-src/views/education.hbs (simple demo UI)
+PhishLab — Backend (README)
 
-Run:
-Docker-compose –build
+This Readme covers:
 
-Generate demo token:
-Invoke-RestMethod `
-  -Method POST `
-  -Uri http://localhost:3000/api/demo/token `
-  -ContentType "application/json" `
-  -Body '{"email":"student@example.com","first_name":"Jane","last_name":"Student"}'
-Returns token and link.
+how to run the app (Docker & local)
 
-Simulate form submission: (Obsolete, I’ve added the actual form, see below)
-Invoke-RestMethod `
-  -Method POST `
-  -Uri http://localhost:3000/track/submit/3a0f936156b5f0e0149170c1d8827be1`
-  -ContentType "application/x-www-form-urlencoded" `
-  -Body @{
-    username = "jane"
-    password = "Hunter2"
-  } `
-  -MaximumRedirection 0 `
-  -ErrorAction SilentlyContinue
+environment variables
+
+key routes (what they do + example requests)
+
+demo safety & design notes
+
+quick troubleshooting checklist
+
+Quick start (Docker — recommended)
+
+Build & run:
+
+docker compose down
+docker compose up --build
 
 
+Open MailHog UI (captured emails): http://localhost:8025
 
-Open phishing form(REPLACED THE ABOVE):
-http://localhost:3000/track/form/<TOKEN GENERATED>
-On submission, console logs will have plaintext but DB stores hash+metadata for safety, redirects to education page
+Admin UI (read-only): http://localhost:3000/admin
 
-Education page:
-http://localhost:3000/education
+Health: http://localhost:3000/
 
-Some API endpoints (src/routes/campaigns.js)
-1.	List campaigns
-GET /api/campaigns
-Command:
-Invoke-RestMethod http://localhost:3000/api/campaigns
-Response(Powershell automatically consumes json,but it’s in json add “| ConvertTo-Json -Depth 5” to command reformat):
-id name          status created_at
--- ----          ------ ----------
- 1 Demo Campaign draft  2026-01-09 21:37:15
- 1 Demo Campaign draft  2026-01-09 21:37:15	
-2.	Campaign statistics
-GET /api/campaigns/:id/stats
-Command:
-Invoke-RestMethod http://localhost:3000/api/campaigns/1/stats | ConvertTo-Json -Depth 5
-Response:
-{
-  "campaign": {
-    "id": 1,
-    "name": "Demo Campaign",
-    "status": "draft",
-    "created_at": "2026-01-09 21:37:15"
-  },
-  "targets": 5,
-  "metrics": {
-    "opens": 4,
-    "clicks": 0,
-    "form_views": 8,
-    "submissions": 36,
-    "unique_targets_interacted": 5
-  },
-  "rates": {
-    "open_to_submit": 9,
-    "form_to_submit": 4.5
-  }
-}
-Metrics returned
-•	total targets
-•	opens
-•	clicks
-•	form views
-•	submissions
-•	unique targets interacted
-•	conversion rates (open → submit, form → submit)
+Quick start (local / node)
 
-Branded phishing form (HTML):
-src/views/login.hbs
+Install deps:
 
-Invalid token page:
-src/views/invalid-token.hbs
+npm ci
 
-CSV export (metrics only)
-Endpoint:
-GET /api/campaigns/:id/export.csv
-Exports:
-•	campaign metadata
-•	totals (opens, clicks, form_views, submissions)
-•	conversion rates
 
-Admin UI (read-only)
-Route:
-GET /admin
-GET /admin/campaigns/:id
-Shows:
-•	Campaign list
-•	Status
-•	Metrics
-•	CSV download link
-•	Demo mode banner
+Start:
 
-Visit:
+npm start
 
-http://localhost:3000/admin
 
-Lifecycle API
-src/routes/campaignLifecycle.js
+Ensure .env is present (see example below). If you change env, restart the process.
 
-CSV export route
-src/routes/export.js
+.env (example)
+PORT=3000
+NODE_ENV=development
+APP_BASE_URL=http://localhost:3000
 
-Admin routes
-src/routes/admin.js
+DATABASE_FILE=./data/db.sqlite
 
-Admin views
-src/views/admin-index.hbs
-src/views/admin-campaign.hbs
+SMTP_HOST=mailhog
+SMTP_PORT=1025
+SMTP_SECURE=false
 
-Invalidate inactive campaigns visually
-src/views/campaign-inactive.hbs
-
-JUST SOME HOUSEKEEPING YOU CAN SKIP.
-
-Rate-limit service (core logic)
-src/services/rateLimiter.js
-
-Friendly block page
-src/views/rate-limited.hbs
-
-What we are limiting (and why)
-Token-based limits (most important)
-Route	            Limit	                    Why
-/track/open/:token	    20 / hour	      Prevent pixel spam
-/track/click/:token	    20 / hour	    Prevent automation
-/track/form/:token	    10 / hour	    Prevent probing
-/track/submit/:token	3 / hour	    Prevent brute forcing
-These limits are per token, not global.
-
-IP-based limits (secondary safety)
-Route	                Limit
-/track/submit/:token	5 / hour / IP
-/api/demo/token	        5 / hour / IP
-
-Rate limits & demo safety guards 
-Because PhishLab is an educational simulator, not a real phishing kit, safety controls are a feature, not a limitation.
-Think of these guards as answering:
-“How do we prevent accidental misuse while still demonstrating real attacker behavior?”
-A. What risks we are guarding against
-Even in a classroom setting, without safeguards the system could:
-•	Spam large numbers of emails unintentionally
-•	Be used outside the demo context
-•	Be abused by students experimenting beyond scope
-•	Accumulate sensitive-looking data unintentionally
-•	Create “this feels like a real phishing kit” concerns
-B. Categories of safety controls we should add
-Request rate limiting (per token & per IP)
-Purpose:
-Prevent automation or abuse while keeping flows realistic.
-enforced:
-•	Limit how often a single token can trigger:
-o	opens
-o	clicks
-o	submissions
-•	Limit how often a single IP can submit forms
-Example policy (reasonable for demos):
-•	/track/open/:token → max 20 events/hour
-•	/track/click/:token → max 20 events/hour
-•	/track/submit/:token → max 3 submissions/hour
-•	/api/demo/token → max 5 tokens/hour
-Important:
-We log but do not block by default — after limit is hit:
-Domain allowlisting (already partially present)
-We already have:
 ALLOWED_EMAIL_DOMAINS=example.com, internal.test
-We will strictly enforce:
-•	Demo emails can only be sent to allowed domains
-•	Attempts outside allowlist:
-o	rejected with a clear error message
-o	logged as blocked_domain_attempt
-Explicit “Demo Mode” flags
-We’ll introduce:
-DEMO_MODE=true
-When DEMO_MODE=true:
-•	Plaintext may be shown in UI (already implemented)
-•	No exports
-•	No bulk target upload
-•	Hard caps on campaign size (e.g. max 20 targets)
-•	Clear banners in admin UI:
-“Demo Mode — Educational Use Only”
-This also future-proofs you if you later add more features.
-Content & UI safety markers
-We will ensure:
-•	Every phishing form page shows (subtly):
-o	“This is part of an educational simulation”
-•	Education page explicitly explains:
-o	what was captured
-o	what was NOT stored
-o	how to recognize phishing in the future
-This keeps the project aligned with ethical teaching.
-Logging & audit transparency
-For demos, visibility matters more than secrecy.
-We’ll:
-•	Log:
-o	token generation
-o	rate-limit triggers
-o	blocked actions
-•	Never log:
-o	plaintext to files
-o	sensitive fields beyond demo console output
 
+HASH_ALGO=sha256
+
+APP_BASE_URL used to build links in mails.
+
+Key files (backend)
+
+src/server.js — bootstraps migrations and server
+
+src/app.js — Express app, view engine, routes wiring
+
+src/routes/demo.js — create demo token (Demo Campaign)
+
+src/routes/targets.js — create target/token for a specified campaign
+
+src/routes/track.js — tracking endpoints: /open, /click, /form, /submit
+
+src/routes/campaigns.js — list campaigns and stats
+
+src/routes/export.js — CSV export of campaign metrics
+
+src/routes/admin.js — admin pages (read-only + lifecycle POSTs)
+
+src/repos/* — DB helpers
+
+src/services/mailer.js — sendPhishMail({to, token, campaign})
+
+src/views/*.hbs — server-rendered UI templates
+
+docker/Dockerfile, docker-compose.yml — dev docker environment
+
+How it works (short)
+
+POST /api/demo/token → creates a target and token for the Demo Campaign (isolated). Sends an email with a /track/click/:token link.
+
+/track/click/:token records a click then redirects to /track/form/:token.
+
+/track/form/:token shows a login form for that token (demo mode pre-fills email).
+
+POST /track/submit/:token logs plaintext only to console/UI (DEMO), stores only hashed metadata in DB, inserts submitted event, then redirects to /education.
+
+Admin-side endpoints show metrics derived from events (opens, clicks, form_views, submissions) and allow lifecycle changes (activate/complete).
+
+CSV export available at GET /api/campaigns/:id/export.csv.
+
+Important endpoints & examples
+
+Use PowerShell-friendly examples (Windows devs) or bash/curl examples (macOS/Linux).
+
+Demo token (Specifically for Demo Campaign, see below for additionally created campaigns.)
+
+PowerShell:
+
+Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/demo/token `
+  -ContentType "application/json" `
+  -Body '{"email":"student@example.com","first_name":"Jane"}'
+
+
+bash/curl:
+
+curl -X POST http://localhost:3000/api/demo/token \
+  -H "Content-Type: application/json" \
+  -d '{"email":"student@example.com","first_name":"Jane"}'
+
+
+Response:
+
+{ "token": "abcd...", "link": "http://localhost:3000/track/click/abcd..." }
+
+
+Mail link points to /track/click/:token (records click then redirects to form).
+
+Create a campaign (HTTP API)
+
+Create new campaign via API (so targets/tokens can be attached to it):
+PowerShell:
+
+Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/campaigns `
+  -ContentType "application/json" -Body '{"name":"Class Campaign A","from_name":"Instructor"}'
+
+
+Response: campaign object with id.
+
+Activate / Complete (lifecycle)
+
+Activate a campaign(Can alos be done in admin UI: http://localhost:3000/admin):
+
+Invoke-RestMethod -Method POST http://localhost:3000/api/campaigns/2/activate
+
+
+Complete a campaign(can also be done in admin UI: http://localhost:3000/admin):
+
+Invoke-RestMethod -Method POST http://localhost:3000/api/campaigns/2/complete
+
+
+Only active campaigns collect events. draft / completed will return the “campaign inactive” page for tracking routes.
+
+Create target + token for a specific campaign (non-demo)
+
+PowerShell:
+
+Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/campaigns/2/targets `
+  -ContentType "application/json" -Body '{"email":"student2@example.com","first_name":"Alex"}'
+
+
+Response includes token and the mail is sent via MailHog.
+
+Tracking routes (read-only)
+
+GET /track/open/:token — tracking pixel (counts open, pipeline is correct, but some clients block images, doesn't stop flow.Feature/Bug :)
+
+GET /track/click/:token — counts click, redirects to /track/form/:token
+
+GET /track/form/:token — renders phishing form
+
+POST /track/submit/:token — submits credentials (demo: plaintext to console/UI only; DB stores hashed metadata)
+
+Test open directly (recommended for teaching because MailHog/email clients can block images):
+
+http://localhost:3000/track/open/<TOKEN>
+
+Admin & stats
+
+Admin UI (read-only): GET /admin and GET /admin/campaigns/:id
+
+Campaign list API: GET /api/campaigns
+
+Campaign stats API: GET /api/campaigns/:id/stats
+
+CSV export: GET /api/campaigns/:id/export.csv
+
+Example stats JSON:
+
+{
+  "campaign": {...},
+  "targets": 3,
+  "metrics": { "opens": 1, "clicks": 2, "form_views": 1, "submissions": 1 },
+  "rates": { "open_to_submit": 1.0, "form_to_submit": 1.0 }
+}
+
+Demo safety & behavior (must-read)
+
+Plaintext credentials are never persisted. Demo mode shows plaintext only in the UI/console and stores only hashed metadata (salt+hash).
+
+Email sending is captured by MailHog in the default configuration (safe dev).
+
+CSV export includes only metrics and campaign metadata — no emails, tokens, IPs, or credentials.
+
+Recommended demo flow
+
+Start server and MailHog.
+
+Create campaign (or use Demo Campaign).
+
+Activate campaign (if not demo or to demonstrate lifecycle).
+
+Use demo route or campaign-target route to create tokens.
+
+Open MailHog, click link — observe click → redirect → form.
+
+Submit form (console logs plaintext; DB stores hash).
+
+Show Admin UI & CSV export.
+
+Complete campaign when finished.
+
+Note: opens can be undercounted (image blocking); show open by visiting /track/open/<TOKEN> directly.
+
+Troubleshooting (common gotchas, fixed but just incase you run into them)
+
+No buttons in Admin UI: ensure the eq helper is registered (exphbs.registerHelper('eq', (a,b)=>a===b);) and that campaign.status is normalized (lowercased & trimmed) in route handler before rendering.
+
+"Campaign inactive" when you expect active: confirm you generated the token with the correct flow:
+
+demo tokens: POST /api/demo/token → Demo Campaign
+
+campaign tokens: POST /api/campaigns/:id/targets → campaign :id
+
+ensure you activated the correct campaign POST /api/campaigns/:id/activate
+
+Mail clients or MailHog may not auto-load images — test by directly visiting /track/open/<TOKEN>.
+
+Helper missing (json): the app pre-stringifies fields for education.hbs and renders {{fields}}. If you register helpers, use the same Handlebars instance imported as handlebars.
+
+Stale Docker code: if changes don't appear, rebuild without cache:
+
+docker compose build --no-cache
+docker compose up --build
+
+
+Two campaigns active: acceptable — campaigns are isolated by campaign_id. If you require only one active campaign, implement a rule in lifecycle routes to deactivate others.
+
+DB & reset
+
+DB file (default): ./data/db.sqlite
+
+To start fresh: stop containers, remove ./data/db.sqlite, then restart. (This is the simplest “reset” for classroom reuse.)
+
+There is no persisted plaintext in DB (by design).
+
+Developer notes (for front-end devs)
+
+Views are server-rendered Handlebars in src/views. No front-end framework required.
+
+Admin UI is intentionally minimal and read-only (no auth). If you add auth later, protect admin routes accordingly.
+
+sendPhishMail({ to, token, campaign }) is the single entrypoint for sending campaign-aware mails.
+
+The /track/* routes implement standard tracking semantics — click -> redirect -> form -> submit.
+
+Example quick test (PowerShell)
+
+Demo token:
+
+$response = Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/demo/token `
+  -ContentType "application/json" -Body '{"email":"student@example.com"}'
+$response.link
+
+
+Click link in MailHog, submit form (or test open directly):
+
+Invoke-RestMethod http://localhost:3000/track/open/<TOKEN>
+
+
+View campaign stats:
+
+Invoke-RestMethod http://localhost:3000/api/campaigns/1/stats | ConvertTo-Json -Depth 5
+
+That's it!! :)
+
+PhishLab is an educational simulation. Do NOT use it to target real users outside controlled, consented classroom exercises. Never persist real credentials. The system intentionally isolates demo workflows and prevents plaintext persistence.

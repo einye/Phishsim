@@ -192,6 +192,83 @@ Example stats JSON:
   "rates": { "open_to_submit": 1.0, "form_to_submit": 1.0 }
 }
 
+Bulk Target Creation (Frontend Integration)
+
+The backend supports creating one or many targets in a single request.
+
+Endpoint
+POST /api/campaigns/:id/targets
+
+Request body
+
+The request body may be either a single target object or an array of target objects.
+
+Single target
+{
+  "email": "student@example.com",
+  "first_name": "Jane",
+  "last_name": "Student"
+}
+
+Multiple targets (bulk)
+[
+  { "email": "student1@example.com", "first_name": "Jane" },
+  { "email": "student2@example.com", "first_name": "Alex" }
+]
+
+
+Each target results in:
+
+a new target record
+
+a unique tracking token
+
+a phishing email sent for that token
+
+Response
+
+The API returns per-target results to allow the frontend to display partial success:
+
+{
+  "results": [
+    { "ok": true, "email": "student1@example.com", "token": "abcd..." },
+    { "ok": false, "email": "student2@example.com", "error": "email required" }
+  ]
+}
+
+
+HTTP status code is 207 Multi-Status when some targets succeed and others fail.
+
+Frontend considerations. (Reccommendations, optional implementation)
+
+The backend does not enforce batch size limits by default.
+
+Frontend should limit how many targets can be submitted at once (e.g. 10–20).
+
+Duplicate emails are allowed and will create separate targets and tokens.
+
+Submitting the same bulk request multiple times will resend emails.
+
+The frontend should:
+
+disable the submit button after click
+
+show per-email success/failure feedback
+
+avoid automatic retries without user confirmation
+
+NOTE:
+
+If this endpoint is ever exposed beyond controlled demos, consider adding:
+
+batch size limits
+
+rate limiting
+
+email deduplication
+
+background mail processing
+
 Demo safety & behavior (must-read)
 
 Plaintext credentials are never persisted. Demo mode shows plaintext only in the UI/console and stores only hashed metadata (salt+hash).

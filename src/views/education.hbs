@@ -1,17 +1,40 @@
-<!doctype html>
+<!DOCTYPE html>
 <html>
-  <head>
-    <meta charset="utf-8" />
-    <title>PhishLab — Education</title>
-  </head>
-  <body>
-    <h1>PhishLab — Education</h1>
-    <p>{{message}}</p>
+<head>
+    <title>Security Awareness Training</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f8f9fa; color: #333; display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; margin: 0; padding: 20px; }
+        .container { background: white; max-width: 600px; width: 100%; padding: 40px; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); text-align: center; border-top: 6px solid #d93025; }
+        h1 { color: #d93025; margin-top: 0; }
+        p { line-height: 1.6; font-size: 16px; color: #555; }
+        .data-box { background: #f1f3f4; border: 1px solid #dadce0; padding: 15px; border-radius: 6px; text-align: left; font-family: monospace; margin: 20px 0; overflow-x: auto; }
+        .tip-box { background: #e8f0fe; color: #1a73e8; padding: 15px; border-radius: 6px; margin-top: 20px; font-weight: 500; }
+        .btn { display: inline-block; margin-top: 20px; padding: 12px 24px; background-color: #1a73e8; color: white; text-decoration: none; border-radius: 4px; font-weight: bold; }
+        .btn:hover { background-color: #1557b0; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚠ This was a Simulation</h1>
+        <p>Don't worry! This was a security exercise organized by your department. You did not sign in to a real service, and your credentials were <strong>not</strong> sent to any external attacker.</p>
 
-    {{#if submitted}}
-      <h2>Submitted values (DEMO ONLY — NOT PERSISTED)</h2>
-      <pre>{{fields}}</pre>
-      <p><strong>Note:</strong> For demo mode we show plaintext here so students can see what was submitted. The system does <em>not</em> store plaintext to disk or database.</p>
-    {{/if}}
-  </body>
+        <h3>What just happened?</h3>
+        <p>You clicked a link in a simulated phishing email and submitted data to a test page.</p>
+
+        <div class="data-box">
+            <strong>Data you submitted:</strong><br>
+            {{#if fields}}
+                {{fields}}
+            {{else}}
+                (No data captured in this demo)
+            {{/if}}
+        </div>
+
+        <div class="tip-box">
+            💡 <strong>Security Tip:</strong> Always verify the URL (address bar) before typing your password. Real Microsoft/Google pages will never have a strange domain name.
+        </div>
+
+        <a href="/" class="btn">Back to Safety</a>
+    </div>
+</body>
 </html>

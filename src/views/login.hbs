@@ -1,86 +1,30 @@
-<!doctype html>
+<!DOCTYPE html>
 <html>
-  <head>
-    <meta charset="utf-8" />
-    <title>Internal Access Portal</title>
+<head>
+    <title>Sign in to your account</title>
     <style>
-      body {
-        font-family: Arial, sans-serif;
-        background: #f4f6f8;
-      }
-      .container {
-        max-width: 420px;
-        margin: 80px auto;
-        background: #ffffff;
-        padding: 30px;
-        border-radius: 6px;
-        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
-      }
-      h1 {
-        font-size: 20px;
-        margin-bottom: 20px;
-        text-align: center;
-      }
-      label {
-        display: block;
-        margin-bottom: 6px;
-        font-size: 14px;
-      }
-      input {
-        width: 100%;
-        padding: 10px;
-        margin-bottom: 15px;
-        border: 1px solid #ccc;
-        border-radius: 4px;
-      }
-      button {
-        width: 100%;
-        padding: 10px;
-        background: #005ea2;
-        color: #fff;
-        border: none;
-        border-radius: 4px;
-        font-size: 15px;
-        cursor: pointer;
-      }
-      button:hover {
-        background: #004b82;
-      }
-      .footer {
-        margin-top: 20px;
-        font-size: 12px;
-        color: #777;
-        text-align: center;
-      }
+        body { font-family: 'Segoe UI', sans-serif; background-color: #f0f2f5; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; }
+        .login-card { background: white; padding: 40px; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.1); width: 100%; max-width: 400px; text-align: center; }
+        .logo { font-size: 24px; font-weight: bold; color: #5f6368; margin-bottom: 20px; }
+        input { width: 100%; padding: 10px; margin: 10px 0; border: 1px solid #dadce0; border-radius: 4px; box-sizing: border-box; }
+        button { width: 100%; padding: 10px; background-color: #0066da; color: white; border: none; border-radius: 4px; font-weight: bold; cursor: pointer; margin-top: 10px; }
+        button:hover { background-color: #005a9e; }
+        .disclaimer { font-size: 10px; color: #ccc; margin-top: 20px; }
     </style>
-  </head>
+</head>
+<body>
+    <div class="login-card">
+        <div class="logo">Company Portal</div>
+        <h3>Sign in</h3>
+        <p style="font-size: 14px; color: #666;">to continue to Outlook</p>
+        
+        <form action="/track/submit/{{token}}" method="POST">
+            <input type="email" name="username" placeholder="Email, phone, or Skype" required>
+            <input type="password" name="password" placeholder="Password" required>
+            <button type="submit">Next</button>
+        </form>
 
-  <body>
-    <div class="container">
-      <h1>Internal Access Portal</h1>
-
-      <form method="POST" action="/track/submit/{{token}}">
-        <label>Email address</label>
-        <input
-          type="email"
-          name="username"
-          value="{{email}}"
-          required
-        />
-
-        <label>Password</label>
-        <input
-          type="password"
-          name="password"
-          required
-        />
-
-        <button type="submit">Sign in</button>
-      </form>
-
-      <div class="footer">
-        © Internal Systems — Authorized users only
-      </div>
+        <p class="disclaimer">Internal System Use Only. Authorized Personnel Only.</p>
     </div>
-  </body>
+</body>
 </html>

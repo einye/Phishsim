@@ -11,6 +11,7 @@ services:
       - .env
     volumes:
       - ./data:/usr/src/app/data
+      - ./src:/usr/src/app/src
     depends_on:
       - mailhog
 

@@ -1,17 +1,185 @@
-<!doctype html>
-<html>
-  <head>
-    <meta charset="utf-8" />
-    <title>PhishLab — Education</title>
-  </head>
-  <body>
-    <h1>PhishLab — Education</h1>
-    <p>{{message}}</p>
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Phishing Simulation - Education</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f0f2f5;
+            color: #333;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            margin: 0;
+            padding: 20px;
+        }
 
-    {{#if submitted}}
-      <h2>Submitted values (DEMO ONLY — NOT PERSISTED)</h2>
-      <pre>{{fields}}</pre>
-      <p><strong>Note:</strong> For demo mode we show plaintext here so students can see what was submitted. The system does <em>not</em> store plaintext to disk or database.</p>
-    {{/if}}
-  </body>
+        .card {
+            background: white;
+            width: 100%;
+            max-width: 650px;
+            border-radius: 16px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+            overflow: hidden;
+            animation: fadeIn 0.5s ease-out;
+        }
+
+        .header {
+            background-color: #d93025; /* Warning Red */
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+
+        .header h1 {
+            margin: 0;
+            font-size: 28px;
+            font-weight: 700;
+        }
+
+        .header p {
+            margin: 10px 0 0;
+            font-size: 16px;
+            opacity: 0.9;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        h2 {
+            font-size: 22px;
+            color: #202124;
+            margin-top: 0;
+        }
+
+        p {
+            line-height: 1.6;
+            color: #5f6368;
+            margin-bottom: 20px;
+        }
+
+        /* "Terminal" style for captured data */
+        .data-terminal {
+            background-color: #2d2d2d;
+            color: #00ff00;
+            padding: 20px;
+            border-radius: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 14px;
+            margin-bottom: 30px;
+            border-left: 5px solid #00ff00;
+            box-shadow: inset 0 0 10px rgba(0,0,0,0.5);
+        }
+
+        .label {
+            color: #bbb;
+            text-transform: uppercase;
+            font-size: 11px;
+            letter-spacing: 1px;
+            display: block;
+            margin-bottom: 5px;
+        }
+
+        /* Tips Section */
+        .tips-container {
+            background-color: #e8f0fe;
+            border-radius: 8px;
+            padding: 25px;
+            margin-bottom: 30px;
+        }
+
+        .tips-title {
+            color: #1a73e8;
+            font-weight: bold;
+            display: flex;
+            align-items: center;
+            margin-bottom: 15px;
+            font-size: 18px;
+        }
+
+        .tips-list {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+
+        .tips-list li {
+            position: relative;
+            padding-left: 30px;
+            margin-bottom: 12px;
+            color: #3c4043;
+        }
+
+        .tips-list li::before {
+            content: "🛡️";
+            position: absolute;
+            left: 0;
+            top: 2px;
+        }
+
+        .btn-safe {
+            display: block;
+            width: 100%;
+            padding: 15px;
+            background-color: #1a73e8;
+            color: white;
+            text-align: center;
+            text-decoration: none;
+            font-weight: bold;
+            border-radius: 8px;
+            transition: background-color 0.2s;
+            box-sizing: border-box;
+        }
+
+        .btn-safe:hover {
+            background-color: #1557b0;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body>
+
+    <div class="card">
+        <div class="header">
+            <h1>⚠️ Simulation Triggered</h1>
+            <p>Don't panic! This was a controlled security exercise.</p>
+        </div>
+
+        <div class="content">
+            <h2>What just happened?</h2>
+            <p>You fell for a simulated phishing attack. In a real-world scenario, the data below would have been sent directly to a hacker, potentially compromising your organization's network.</p>
+
+            <div class="data-terminal">
+                <span class="label">CAPTURED CREDENTIALS LOG:</span>
+                {{#if fields}}
+                    > {{fields}}
+                {{else}}
+                    > [No data captured in this demo]
+                {{/if}}
+                <br>
+                > status: COMPROMISED
+            </div>
+
+            <div class="tips-container">
+                <div class="tips-title">💡 How to spot this next time:</div>
+                <ul class="tips-list">
+                    <li><strong>Check the Sender:</strong> Did the email come from an unexpected address?</li>
+                    <li><strong>Hover over Links:</strong> Always check the actual URL before clicking. Real Microsoft pages end in <code>microsoft.com</code>.</li>
+                    <li><strong>Urgency is a Trap:</strong> Be suspicious of emails demanding "Immediate Action."</li>
+                </ul>
+            </div>
+
+            <a href="https://www.google.com" class="btn-safe">I Understand - Exit to Safety</a>
+        </div>
+    </div>
+
+</body>
 </html>

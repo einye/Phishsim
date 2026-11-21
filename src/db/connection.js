@@ -8,5 +8,6 @@ const dbFile = process.env.DATABASE_FILE || './data/db.sqlite';
 fs.mkdirSync(path.dirname(dbFile), { recursive: true });
 
 const db = new Database(dbFile);
+db.pragma('foreign_keys = ON');
 
 module.exports = db;

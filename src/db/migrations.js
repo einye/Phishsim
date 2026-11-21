@@ -40,6 +40,28 @@ function runMigrations() {
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
   );`;
   db.exec(migrationsSql);
+
+  const targetColumns = db.prepare('PRAGMA table_info(targets)').all();
+  if (!targetColumns.some((column) => column.name === 'status')) {
+    db.prepare("ALTER TABLE targets ADD COLUMN status TEXT DEFAULT 'pending'").run();
+  }
+
+  // Older build stored the token on targets. Copy those into tracking_tokens.
+  if (targetColumns.some((column) => column.name === 'token')) {
+    const legacy = db.prepare(`
+      SELECT id, campaign_id, token
+      FROM targets
+      WHERE token IS NOT NULL AND trim(token) != ''
+    `).all();
+    const insertToken = db.prepare(`
+      INSERT OR IGNORE INTO tracking_tokens (campaign_id, target_id, token)
+      VALUES (?, ?, ?)
+    `);
+    for (const row of legacy) {
+      if (!row.campaign_id) continue;
+      insertToken.run(row.campaign_id, row.id, row.token);
+    }
+  }
 }
 
 module.exports = { runMigrations };

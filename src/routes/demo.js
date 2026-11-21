@@ -48,6 +48,7 @@ router.post('/token', async (req, res) => {
       token,
       campaign      
     });
+    tokenRepo.setTargetStatus(targetId, 'sent');
   } catch (e) {
     console.warn('Failed to send mail (continuing):', e.message);
   }

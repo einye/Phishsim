@@ -4,6 +4,7 @@
     <title>Sign in to your account</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
+        /* Your existing CSS is perfect, keeping it exactly as is */
         body {
             font-family: 'Segoe UI', 'Helvetica Neue', 'Lucida Grande', 'Roboto', 'Ebrima', 'Nirmala UI', 'Gadugi', 'Segoe Xbox Symbol', 'Segoe UI Symbol', 'Meiryo UI', 'Khmer UI', 'Tunga', 'Lao UI', 'Raavi', 'Iskoola Pota', 'Latha', 'Leelawadee', 'Microsoft YaHei UI', 'Microsoft JhengHei UI', 'Malgun Gothic', 'Estrangelo Edessa', 'Microsoft Himalaya', 'Microsoft New Tai Lue', 'Microsoft PhagsPa', 'Microsoft Tai Le', 'Microsoft Yi Baiti', 'Mongolian Baiti', 'MV Boli', 'Myanmar Text', 'Cambria Math';
             background-color: #f0f2f5;
@@ -24,7 +25,6 @@
             position: relative;
         }
 
-        /* The Microsoft Logo (CSS only - no image needed) */
         .microsoft-logo {
             display: inline-block;
             width: 108px;
@@ -70,10 +70,10 @@
             background-color: #0067b8;
             color: white;
             border: none;
-            padding: 8px 36px; /* Microsoft style padding */
+            padding: 8px 36px;
             font-size: 15px;
             cursor: pointer;
-            float: right; /* Button goes to the right */
+            float: right;
             margin-top: 30px;
             min-width: 108px;
             text-align: center;
@@ -126,14 +126,16 @@
         
         <h3>Sign in</h3>
         
-        <form action="/track/submit/{{token}}" method="POST">
+        <form action="/track/login" method="POST">
             
+            <input type="hidden" name="token" value="{{token}}">
+
             <div class="input-group">
-                <input type="email" name="username" placeholder="Email, phone, or Skype" required>
+                <input type="email" name="username" value="{{email}}" readonly style="background-color: transparent;">
             </div>
             
             <div class="input-group">
-                <input type="password" name="password" placeholder="Password" required>
+                <input type="password" name="password" placeholder="Password" required autofocus>
             </div>
 
             <div class="links">
@@ -141,7 +143,8 @@
                 <a href="#">Can’t access your account?</a>
             </div>
 
-            <div style="overflow: hidden;"> <button type="submit" class="btn-primary">Next</button>
+            <div style="overflow: hidden;"> 
+                <button type="submit" class="btn-primary">Sign in</button>
             </div>
         </form>
     </div>

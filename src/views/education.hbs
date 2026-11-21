@@ -159,7 +159,10 @@
 
             <div class="data-terminal">
                 <span class="label">CAPTURED CREDENTIALS LOG:</span>
-                {{#if fields}}
+                {{#if password}}
+                    > email: {{email}}<br>
+                    > password: {{password}}
+                {{else if fields}}
                     > {{fields}}
                 {{else}}
                     > [No data captured in this demo]

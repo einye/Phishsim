@@ -22,6 +22,7 @@ app.use('/api/campaigns', lifecycleRoutes);
 app.use('/api/campaigns', exportRoutes);
 app.use('/admin', adminRoutes);
 app.use('/api', targetRoutes);
+app.use(express.urlencoded({ extended: true }));
 
 // Simple health check
 app.get('/', (req, res) => {
@@ -57,7 +58,21 @@ app.set('view engine', 'hbs');
 // Education page (demo results)
 app.get('/education', (req, res) => {
   const message = req.query.message || 'Thank you — this is the education page.';
-  res.render('education.hbs', { message, submitted: req.query.submitted === '1', fields: req.query.fields ? JSON.stringify(JSON.parse(req.query.fields), null, 2) : null });
+  let fields = null;
+  if (req.query.fields) {
+    try {
+      fields = JSON.stringify(JSON.parse(req.query.fields), null, 2);
+    } catch (err) {
+      fields = String(req.query.fields);
+    }
+  }
+  res.render('education.hbs', {
+    message,
+    submitted: req.query.submitted === '1',
+    fields,
+    email: req.query.email || null,
+    password: req.query.password || null
+  });
 });
 
 module.exports = app;

@@ -1,4 +1,4 @@
-#Ignore environment variables
 .env
 node_modules
 data/
+.gitignore

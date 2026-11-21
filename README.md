@@ -1,362 +1,185 @@
-PhishLab — Backend (README)
+# Phishsim
 
-This Readme covers:
+## Overview
+Phishsim is a lightweight **phishing simulation platform** built with Node.js and Express. It provides a simple API for creating campaigns, managing targets, tracking user interactions (opens, clicks, form submissions), and exporting campaign metrics. The service can be run locally for security‑training exercises, allowing teams to evaluate how effectively their users recognize and respond to phishing attempts.
 
-how to run the app (Docker & local)
+## Tech Stack & Structure
 
-environment variables
+| Layer | Technology / Dependency | Notes |
+|-------|------------------------|-------|
+| Runtime | **Node ≥ 14** (JavaScript) | Executed via `node src/server.js` |
+| Web framework | **express** (^5.2.1) | Handles routing, JSON body parsing and static assets |
+| Templating | **handlebars** (^4.7.8) | Server‑side rendering of `.hbs` views (e.g., education page) |
+| Database | **better-sqlite3** (^11.10.0) | Embedded SQLite database (`data/db.sqlite`) |
+| Email | **nodemailer** (^7.0.12) | Used by `src/services/mailer.js` |
+| Config | **dotenv** (^17.2.3) | Loads environment variables from `.env` |
+| Containerisation (optional) | Docker & docker‑compose | `docker-compose.yml` and `docker/Dockerfile` are provided |
 
-key routes (what they do + example requests)
+### Folder / File Overview
 
-demo safety & design notes
+```
+Phishsim/
+├─ .env                     # Environment variables (see “Getting Started”)
+├─ .gitignore / .dockerignore
+├─ docker/
+│   └─ Dockerfile           # Build image for the app
+├─ docker-compose.yml       # Docker compose definition (service ports, db volume)
+├─ data/
+│   └─ db.sqlite            # SQLite file created at runtime
+├─ src/
+│   ├─ app.js               # Express app configuration, route mounting, view engine
+│   ├─ server.js            # Entry point – loads env, runs migrations, starts HTTP server
+│   ├─ db/
+│   │   ├─ connection.js    # Creates SQLite connection, ensures DB folder exists
+│   │   └─ migrations.js    # Creates tables & migrates legacy schema
+│   ├─ repos/               # Data‑access layer (campaignRepo, eventRepo, …)
+│   ├─ routes/              # API routes:
+│   │   ├─ admin.js
+│   │   ├─ campaignLifecycle.js   # Activate / complete campaigns
+│   │   ├─ campaigns.js            # CRUD + stats endpoints
+│   │   ├─ demo.js
+│   │   ├─ export.js
+│   │   ├─ targets.js
+│   │   ├─ track.js
+│   ├─ services/
+│   │   ├─ hash.js
+│   │   └─ mailer.js
+│   └─ views/               # Handlebars templates (admin, education, …)
+├─ package.json
+└─ package-lock.json
+```
 
-quick troubleshooting checklist
+## Getting Started
 
-Quick start (Docker — recommended)
+### Prerequisites
 
-Build & run:
+* **Node.js** (LTS) and **npm** - install from <https://nodejs.org/>.
+* **Git** (optional, for cloning the repo).
+* **SQLite** support - bundled with `better-sqlite3`; no external server required.
+* (Optional) **Docker Desktop** if you prefer containerised execution.
 
-docker compose down
+### Installation
+
+```bash
+# Clone the repo
+git clone https://github.com/einye/Phishsim
+cd Phishsim
+```
+
+### Configuration
+
+Copy the provided `.env` file or edit it to suit your environment. Required variables (present in the repo) are:
+
+| Variable | Description | Example |
+|----------|-------------|---------|
+| `PORT` | HTTP port the app listens on | `3000` |
+| `NODE_ENV` | Runtime mode (`development` | `production`) | `development` |
+| `APP_BASE_URL` | Base URL used by generated links | `http://localhost:3000` |
+| `DATABASE_FILE` | SQLite file location (relative to project root) | `./data/db.sqlite` |
+| `SMTP_HOST` | Host for outgoing mail (used by the mailer service) | `mailhog` |
+| `SMTP_PORT` | Port for the SMTP server | `1025` |
+| `SMTP_SECURE` | `true` | `false` – TLS usage | `false` |
+| `ALLOWED_EMAIL_DOMAINS` | Comma‑separated list of domains accepted for target emails | `example.com, internal.test` |
+| `HASH_ALGO` | Hash algorithm for token generation | `sha256` |
+
+### Running the Application
+
+```bash
+# Build and start all services (including the app and Mailhog)
 docker compose up --build
+```
 
+After the containers are up you can access:
 
-Open MailHog UI (captured emails): http://localhost:8025
+- The Phishsim admin dashboard at http://localhost:3000/admin
+- Mailhog UI at http://localhost:8025/
 
-Admin UI (read-only): http://localhost:3000/admin
+### Tests
 
-Health: http://localhost:3000/
+The repository includes a placeholder `npm test` script that currently only echoes an error. No automated tests are provided.
 
-Quick start (local / node)
+```bash
+npm test   # → currently not implemented
+```
 
-Install deps:
+## Usage
 
-npm ci
+The service exposes a JSON API under the `/api` path. Below are a few common operations (replace `localhost:3000` with your configured host/port).
 
+### Health Check
 
-Start:
+```http
+GET http://localhost:3000/
+```
 
-npm start
+**Response:** `PhishLab Infrastructure is running.`
 
+### Create a Campaign
 
-Ensure .env is present (see example below). If you change env, restart the process.
-
-.env (example)
-PORT=3000
-NODE_ENV=development
-APP_BASE_URL=http://localhost:3000
-
-DATABASE_FILE=./data/db.sqlite
-
-SMTP_HOST=mailhog
-SMTP_PORT=1025
-SMTP_SECURE=false
-
-ALLOWED_EMAIL_DOMAINS=example.com, internal.test
-
-HASH_ALGO=sha256
-
-APP_BASE_URL used to build links in mails.
-
-Key files (backend)
-
-src/server.js — bootstraps migrations and server
-
-src/app.js — Express app, view engine, routes wiring
-
-src/routes/demo.js — create demo token (Demo Campaign)
-
-src/routes/targets.js — create target/token for a specified campaign
-
-src/routes/track.js — tracking endpoints: /open, /click, /form, /submit
-
-src/routes/campaigns.js — list campaigns and stats
-
-src/routes/export.js — CSV export of campaign metrics
-
-src/routes/admin.js — admin pages (read-only + lifecycle POSTs)
-
-src/repos/* — DB helpers
-
-src/services/mailer.js — sendPhishMail({to, token, campaign})
-
-src/views/*.hbs — server-rendered UI templates
-
-docker/Dockerfile, docker-compose.yml — dev docker environment
-
-How it works (short)
-
-POST /api/demo/token → creates a target and token for the Demo Campaign (isolated). Sends an email with a /track/click/:token link.
-
-/track/click/:token records a click then redirects to /track/form/:token.
-
-/track/form/:token shows a login form for that token (demo mode pre-fills email).
-
-POST /track/submit/:token logs plaintext only to console/UI (DEMO), stores only hashed metadata in DB, inserts submitted event, then redirects to /education.
-
-Admin-side endpoints show metrics derived from events (opens, clicks, form_views, submissions) and allow lifecycle changes (activate/complete).
-
-CSV export available at GET /api/campaigns/:id/export.csv.
-
-Important endpoints & examples
-
-Use PowerShell-friendly examples (Windows devs) or bash/curl examples (macOS/Linux).
-
-Demo token (Specifically for Demo Campaign, see below for additionally created campaigns.)
-
-PowerShell:
-
-Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/demo/token `
-  -ContentType "application/json" `
-  -Body '{"email":"student@example.com","first_name":"Jane"}'
-
-
-bash/curl:
-
-curl -X POST http://localhost:3000/api/demo/token \
-  -H "Content-Type: application/json" \
-  -d '{"email":"student@example.com","first_name":"Jane"}'
-
-
-Response:
-
-{ "token": "abcd...", "link": "http://localhost:3000/track/click/abcd..." }
-
-
-Mail link points to /track/click/:token (records click then redirects to form).
-
-Create a campaign (HTTP API)
-
-Create new campaign via API (so targets/tokens can be attached to it):
-PowerShell:
-
-Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/campaigns `
-  -ContentType "application/json" -Body '{"name":"Class Campaign A","from_name":"Instructor"}'
-
-
-Response: campaign object with id.
-
-Activate / Complete (lifecycle)
-
-Activate a campaign(Can alos be done in admin UI: http://localhost:3000/admin):
-
-Invoke-RestMethod -Method POST http://localhost:3000/api/campaigns/2/activate
-
-
-Complete a campaign(can also be done in admin UI: http://localhost:3000/admin):
-
-Invoke-RestMethod -Method POST http://localhost:3000/api/campaigns/2/complete
-
-
-Only active campaigns collect events. draft / completed will return the “campaign inactive” page for tracking routes.
-
-Create target + token for a specific campaign (non-demo)
-
-PowerShell:
-
-Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/campaigns/2/targets `
-  -ContentType "application/json" -Body '{"email":"student2@example.com","first_name":"Alex"}'
-
-
-Response includes token and the mail is sent via MailHog.
-
-Tracking routes (read-only)
-
-GET /track/open/:token — tracking pixel (counts open, pipeline is correct, but some clients block images, doesn't stop flow.Feature/Bug :)
-
-GET /track/click/:token — counts click, redirects to /track/form/:token
-
-GET /track/form/:token — renders phishing form
-
-POST /track/submit/:token — submits credentials (demo: plaintext to console/UI only; DB stores hashed metadata)
-
-Test open directly (recommended for teaching because MailHog/email clients can block images):
-
-http://localhost:3000/track/open/<TOKEN>
-
-Admin & stats
-
-Admin UI (read-only): GET /admin and GET /admin/campaigns/:id
-
-Campaign list API: GET /api/campaigns
-
-Campaign stats API: GET /api/campaigns/:id/stats
-
-CSV export: GET /api/campaigns/:id/export.csv
-
-Example stats JSON:
+```http
+POST http://localhost:3000/api/campaigns
+Content-Type: application/json
 
 {
-  "campaign": {...},
-  "targets": 3,
-  "metrics": { "opens": 1, "clicks": 2, "form_views": 1, "submissions": 1 },
-  "rates": { "open_to_submit": 1.0, "form_to_submit": 1.0 }
+  "name": "Q4 Phishing Test",
+  "from_name": "Security Team",
+  "from_email": "security@example.com",
+  "template_name": "generic_phish"
 }
+```
 
-Bulk Target Creation (Frontend Integration)
+**Response (201):** campaign object with generated `id`.
 
-The backend supports creating one or many targets in a single request.
+### List All Campaigns
 
-Endpoint
-POST /api/campaigns/:id/targets
+```http
+GET http://localhost:3000/api/campaigns
+```
 
-Request body
+### Activate / Complete a Campaign
 
-The request body may be either a single target object or an array of target objects.
+```http
+POST http://localhost:3000/api/campaigns/<campaignId>/activate
+POST http://localhost:3000/api/campaigns/<campaignId>/complete
+```
 
-Single target
-{
-  "email": "student@example.com",
-  "first_name": "Jane",
-  "last_name": "Student"
-}
+Each returns `{ "status": "active" }` or `{ "status": "completed" }`.
 
-Multiple targets (bulk)
-[
-  { "email": "student1@example.com", "first_name": "Jane" },
-  { "email": "student2@example.com", "first_name": "Alex" }
-]
+### Get Campaign Statistics
 
+```http
+GET http://localhost:3000/api/campaigns/<campaignId>/stats
+```
 
-Each target results in:
+Returns a JSON payload with:
 
-a new target record
+* `targets` – total number of targets
+* `metrics` – counts of opens, clicks, form views, submissions, unique targets interacted
+* `rates` – derived open‑to‑submit and form‑to‑submit ratios
 
-a unique tracking token
+### Education Page
 
-a phishing email sent for that token
+Render a simple page (used after a demo) with optional query parameters:
 
-Response
+```
+GET http://localhost:3000/education?message=Thanks&submitted=1&email=user@example.com
+```
 
-The API returns per-target results to allow the frontend to display partial success:
+The page uses the `education.hbs` Handlebars template.
 
-{
-  "results": [
-    { "ok": true, "email": "student1@example.com", "token": "abcd..." },
-    { "ok": false, "email": "student2@example.com", "error": "email required" }
-  ]
-}
+## Limitations & Known Issues
 
+| Issue | Description |
+|-------|-------------|
+| **No authentication** | All API endpoints are publicly accessible; production usage requires adding auth middleware. |
+| **Placeholder test script** | `npm test` currently fails; no automated testing suite. |
+| **SMTP configuration** | Only basic host/port variables are defined; credentials or TLS settings are missing. |
+| **Static assets** | The `/static` folder is referenced but not included – serving CSS/JS will result in 404. |
+| **Missing documentation** | No Swagger/OpenAPI spec; developers must rely on reading source files. |
+| **Limited error handling** | Many routes return generic 400/404 without detailed validation. |
+| **Docker compose details** | `docker-compose.yml` exists but its services/volumes are not described here. |
+| **Token generation** | Hash algorithm is configurable, but the actual token creation logic in `services/hash.js` is not examined – verify it matches security expectations. |
+| **Database migrations are synchronous** | `runMigrations` runs synchronously on start; long‑running migrations could block server startup. |
+| **No UI for admin routes** | Admin Handlebars templates are present (`admin-index.hbs`, `admin-campaign.hbs`) but the corresponding route handlers are not inspected here. |
 
-HTTP status code is 207 Multi-Status when some targets succeed and others fail.
-
-Frontend considerations. (Reccommendations, optional implementation)
-
-The backend does not enforce batch size limits by default.
-
-Frontend should limit how many targets can be submitted at once (e.g. 10–20).
-
-Duplicate emails are allowed and will create separate targets and tokens.
-
-Submitting the same bulk request multiple times will resend emails.
-
-The frontend should:
-
-disable the submit button after click
-
-show per-email success/failure feedback
-
-avoid automatic retries without user confirmation
-
-NOTE:
-
-If this endpoint is ever exposed beyond controlled demos, consider adding:
-
-batch size limits
-
-rate limiting
-
-email deduplication
-
-background mail processing
-
-Demo safety & behavior (must-read)
-
-Plaintext credentials are never persisted. Demo mode shows plaintext only in the UI/console and stores only hashed metadata (salt+hash).
-
-Email sending is captured by MailHog in the default configuration (safe dev).
-
-CSV export includes only metrics and campaign metadata — no emails, tokens, IPs, or credentials.
-
-Recommended demo flow
-
-Start server and MailHog.
-
-Create campaign (or use Demo Campaign).
-
-Activate campaign (if not demo or to demonstrate lifecycle).
-
-Use demo route or campaign-target route to create tokens.
-
-Open MailHog, click link — observe click → redirect → form.
-
-Submit form (console logs plaintext; DB stores hash).
-
-Show Admin UI & CSV export.
-
-Complete campaign when finished.
-
-Note: opens can be undercounted (image blocking); show open by visiting /track/open/<TOKEN> directly.
-
-Troubleshooting (common gotchas, fixed but just incase you run into them)
-
-No buttons in Admin UI: ensure the eq helper is registered (exphbs.registerHelper('eq', (a,b)=>a===b);) and that campaign.status is normalized (lowercased & trimmed) in route handler before rendering.
-
-"Campaign inactive" when you expect active: confirm you generated the token with the correct flow:
-
-demo tokens: POST /api/demo/token → Demo Campaign
-
-campaign tokens: POST /api/campaigns/:id/targets → campaign :id
-
-ensure you activated the correct campaign POST /api/campaigns/:id/activate
-
-Mail clients or MailHog may not auto-load images — test by directly visiting /track/open/<TOKEN>.
-
-Helper missing (json): the app pre-stringifies fields for education.hbs and renders {{fields}}. If you register helpers, use the same Handlebars instance imported as handlebars.
-
-Stale Docker code: if changes don't appear, rebuild without cache:
-
-docker compose build --no-cache
-docker compose up --build
-
-
-Two campaigns active: acceptable — campaigns are isolated by campaign_id. If you require only one active campaign, implement a rule in lifecycle routes to deactivate others.
-
-DB & reset
-
-DB file (default): ./data/db.sqlite
-
-To start fresh: stop containers, remove ./data/db.sqlite, then restart. (This is the simplest “reset” for classroom reuse.)
-
-There is no persisted plaintext in DB (by design).
-
-Developer notes (for front-end devs)
-
-Views are server-rendered Handlebars in src/views. No front-end framework required.
-
-Admin UI is intentionally minimal and read-only (no auth). If you add auth later, protect admin routes accordingly.
-
-sendPhishMail({ to, token, campaign }) is the single entrypoint for sending campaign-aware mails.
-
-The /track/* routes implement standard tracking semantics — click -> redirect -> form -> submit.
-
-Example quick test (PowerShell)
-
-Demo token:
-
-$response = Invoke-RestMethod -Method POST -Uri http://localhost:3000/api/demo/token `
-  -ContentType "application/json" -Body '{"email":"student@example.com"}'
-$response.link
-
-
-Click link in MailHog, submit form (or test open directly):
-
-Invoke-RestMethod http://localhost:3000/track/open/<TOKEN>
-
-
-View campaign stats:
-
-Invoke-RestMethod http://localhost:3000/api/campaigns/1/stats | ConvertTo-Json -Depth 5
-
-That's it!! :)
-
-PhishLab is an educational simulation. Do NOT use it to target real users outside controlled, consented classroom exercises. Never persist real credentials. The system intentionally isolates demo workflows and prevents plaintext persistence.
+---

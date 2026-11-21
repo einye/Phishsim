@@ -4,75 +4,177 @@ const db = require('../db/connection');
 
 const campaignRepo = require('../repos/campaignRepo');
 const statsRepo = require('../repos/statsRepo');
+const tokenRepo = require('../repos/tokenRepo');
+const mailer = require('../services/mailer');
 
-// 1. DASHBOARD (Overview)
+function withStats(campaigns) {
+  campaigns.forEach((camp) => {
+    const stats = statsRepo.countByEventType(camp.id);
+    const targetCount = campaignRepo.countTargets(camp.id);
+    camp.stats = {
+      sent: targetCount,
+      // Email-open tracking is deferred. Until then, "opened" mirrors submissions.
+      opened: stats.submitted || 0,
+      clicked: stats.click || 0,
+      captured: stats.submitted || 0
+    };
+  });
+  return campaigns;
+}
+
 router.get('/', (req, res) => {
-  const campaigns = campaignRepo.getAllCampaigns();
-  res.render('admin-index.hbs', { campaigns });
+  try {
+    const campaigns = withStats(campaignRepo.getAllCampaigns());
+    res.render('admin-index.hbs', { campaigns, activeNav: 'dashboard' });
+  } catch (err) {
+    console.error('Dashboard Error:', err);
+    res.status(500).send('Dashboard Error: ' + err.message);
+  }
 });
 
-// 2. CAMPAIGN LIST (This is the NEW route for your Sidebar link)
 router.get('/campaigns', (req, res) => {
-  const campaigns = campaignRepo.getAllCampaigns();
-  
-  // ✅ FIX: Use 'admin-index.hbs' (or whatever your dashboard file is named)
-  res.render('admin-index.hbs', { campaigns });
+  try {
+    const campaigns = withStats(campaignRepo.getAllCampaigns());
+    res.render('admin-index.hbs', { campaigns, activeNav: 'campaigns' });
+  } catch (err) {
+    console.error('Campaign list error:', err);
+    res.status(500).send('Campaign list error: ' + err.message);
+  }
 });
 
-// 3. CAMPAIGN DETAILS (Single ID)
 router.get('/campaigns/:id', (req, res) => {
   const id = Number(req.params.id);
-  console.log(`[DEBUG] Loading details for Campaign ID: ${id}`); // <--- Look for this in terminal
-
   const campaign = campaignRepo.getCampaignById(id);
-  
-  // 1. Safety Check: Did we find it?
-  if (!campaign) {
-      console.log(`[DEBUG] Campaign ${id} NOT FOUND`);
-      return res.status(404).send('Campaign not found');
-  }
+  if (!campaign) return res.status(404).send('Not found');
 
-  // 2. Fetch the stats
-  const targets = campaignRepo.countTargets(id);
   const events = statsRepo.countByEventType(id);
+  const targetList = campaignRepo.listTargets(id);
 
-  console.log(`[DEBUG] Found: ${campaign.name} | Targets: ${targets}`);
-
-  // 3. Render the page with ALL data
   res.render('admin-campaign.hbs', {
-    layout: 'main', // Ensure you are using your main layout if you have one, otherwise remove this line
-    campaign,       // This fills {{campaign.name}} and {{campaign.id}}
-    targets,        // This fills {{targets}}
-    metrics: {      // This fills {{metrics.opens}}, etc.
-      opens: events.open || 0,
+    campaign,
+    targets: campaignRepo.countTargets(id),
+    targetList,
+    metrics: {
+      opens: events.submitted || 0,
       clicks: events.click || 0,
-      form_views: events.form_view || 0,
       submissions: events.submitted || 0
-    }
+    },
+    notice: req.query.sent ? 'Email sent. Open MailHog to use the link.' : null,
+    error: req.query.error === 'inactive'
+      ? 'Activate the campaign before launching an attack.'
+      : null
   });
 });
 
-// 4. ACTIONS (Activate)
 router.post('/campaigns/:id/activate', (req, res) => {
   db.prepare(`UPDATE campaigns SET status='active' WHERE id=?`).run(req.params.id);
   res.redirect(`/admin/campaigns/${req.params.id}`);
 });
 
-// 5. ACTIONS (Complete)
 router.post('/campaigns/:id/complete', (req, res) => {
   db.prepare(`UPDATE campaigns SET status='completed' WHERE id=?`).run(req.params.id);
   res.redirect(`/admin/campaigns/${req.params.id}`);
 });
-router.post('/campaigns', (req, res) => {
-    const { name } = req.body;
-    
-    // 1. Insert into Database (Status starts as 'draft')
-    // We use a simple SQL insert here
-    const stmt = db.prepare('INSERT INTO campaigns (name, status, created_at) VALUES (?, ?, ?)');
-    stmt.run(name, 'draft', new Date().toISOString());
 
-    // 2. Refresh the page to show the new campaign
-    res.redirect('/admin/campaigns');
+router.post('/campaigns', (req, res) => {
+  const name = (req.body.name || '').trim();
+  if (!name) return res.redirect('/admin/campaigns');
+  campaignRepo.createCampaign({ name });
+  res.redirect('/admin/campaigns');
+});
+
+router.post('/campaigns/:id/targets', (req, res) => {
+  const campaignId = Number(req.params.id);
+  const email = (req.body.email || '').trim();
+  const campaign = campaignRepo.getCampaignById(campaignId);
+
+  if (!campaign) return res.status(404).send('Not found');
+  if (!email) return res.redirect(`/admin/campaigns/${campaignId}`);
+
+  try {
+    const targetId = tokenRepo.createTarget(campaignId, email);
+    tokenRepo.createTokenForTarget(campaignId, targetId);
+    res.redirect(`/admin/campaigns/${campaignId}`);
+  } catch (err) {
+    console.error('Failed to add target:', err);
+    res.status(500).send('Database Error: ' + err.message);
+  }
+});
+
+router.post('/campaigns/:id/targets/:targetId/launch', async (req, res) => {
+  const campaignId = Number(req.params.id);
+  const targetId = Number(req.params.targetId);
+  const campaign = campaignRepo.getCampaignById(campaignId);
+  if (!campaign) return res.status(404).send('Not found');
+
+  const target = tokenRepo.getTargetById(targetId);
+  if (!target || Number(target.campaign_id) !== campaignId) {
+    return res.status(404).send('Target not found');
+  }
+
+  if (campaign.status !== 'active') {
+    return res.redirect(`/admin/campaigns/${campaignId}?error=inactive`);
+  }
+
+  const token = tokenRepo.getLatestTokenForTarget(targetId);
+  if (!token) return res.status(400).send('This target has no tracking token.');
+
+  try {
+    await mailer.sendPhishMail({ to: target.email, token, campaign });
+    tokenRepo.setTargetStatus(targetId, 'sent');
+    res.redirect(`/admin/campaigns/${campaignId}?sent=1`);
+  } catch (err) {
+    console.error('Failed to send campaign email:', err);
+    res.status(500).send('Failed to send email: ' + err.message);
+  }
+});
+
+router.post('/campaigns/:id/targets/:targetId/delete', (req, res) => {
+  const campaignId = Number(req.params.id);
+  const targetId = Number(req.params.targetId);
+  const target = tokenRepo.getTargetById(targetId);
+
+  if (!target || Number(target.campaign_id) !== campaignId) {
+    return res.status(404).send('Target not found');
+  }
+
+  try {
+    tokenRepo.deleteTarget(targetId);
+    res.redirect(`/admin/campaigns/${campaignId}`);
+  } catch (err) {
+    console.error('Failed to delete target:', err);
+    res.status(500).send('Error deleting target');
+  }
+});
+
+router.get('/debug', (req, res) => {
+  try {
+    const events = db.prepare('SELECT * FROM events').all();
+    const targets = db.prepare('SELECT * FROM targets').all();
+    res.json({
+      message: 'DEBUG DATA DUMP',
+      total_events: events.length,
+      events_table: events,
+      targets_table: targets
+    });
+  } catch (err) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+router.post('/campaigns/:id/delete', (req, res) => {
+  const campaignId = req.params.id;
+
+  try {
+    db.prepare('DELETE FROM events WHERE campaign_id = ?').run(campaignId);
+    db.prepare('DELETE FROM tracking_tokens WHERE campaign_id = ?').run(campaignId);
+    db.prepare('DELETE FROM targets WHERE campaign_id = ?').run(campaignId);
+    db.prepare('DELETE FROM campaigns WHERE id = ?').run(campaignId);
+    res.redirect('/admin');
+  } catch (err) {
+    console.error('Failed to delete campaign:', err);
+    res.status(500).send('Error deleting campaign');
+  }
 });
 
 module.exports = router;
